@@ -369,6 +369,39 @@ export const Editor = ({commandScopeId}: EditorProps) => {
         reopenClosedTab,
         canReopenClosedTab,
     } = useEditor();
+    useEffect(() => {
+        const openSql = (detail?: {sql?: string; connectionId?: string; title?: string}) => {
+            const sql = detail?.sql?.trim() ?? '';
+            if (!sql) return;
+            addTab({
+                type: 'console',
+                query: sql,
+                title: detail?.title || 'SQL',
+                connectionId: detail?.connectionId || activeConnectionId || '',
+            });
+        };
+        const stored = sessionStorage.getItem('tabularis-host-sql');
+        if (stored) {
+            try {
+                const detail = JSON.parse(stored) as {
+                    sql?: string;
+                    connectionId?: string;
+                    title?: string;
+                };
+                if (activeConnectionId || detail.connectionId) {
+                    sessionStorage.removeItem('tabularis-host-sql');
+                    openSql(detail);
+                }
+            } catch {
+                sessionStorage.removeItem('tabularis-host-sql');
+            }
+        }
+        const onOpenSql = (event: Event) => {
+            openSql((event as CustomEvent<{sql?: string; connectionId?: string; title?: string}>).detail);
+        };
+        window.addEventListener('tabularis-host:open-sql', onOpenSql);
+        return () => window.removeEventListener('tabularis-host:open-sql', onOpenSql);
+    }, [activeConnectionId, addTab]);
     const location = useLocation();
     const {matchesShortcut, isMac} = useKeybindings();
     const timingLabels = useTimingLabels();

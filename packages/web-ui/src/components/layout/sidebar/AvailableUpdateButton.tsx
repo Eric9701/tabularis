@@ -1,11 +1,13 @@
 import {Download} from 'lucide-react';
 import {useTranslation} from 'react-i18next';
 import {useUpdate} from '@/hooks/useUpdate';
+import {useWebSession} from '@/hooks/useWebSession';
 
 export function AvailableUpdateButton() {
     const {availableUpdate, showAvailableUpdate} = useUpdate();
+    const embedded = useWebSession()?.embeddedHost === true;
     const {t} = useTranslation();
-    if (!availableUpdate) return null;
+    if (embedded || !availableUpdate) return null;
 
     const label = t('update.updateAvailable', {version: availableUpdate.latestVersion});
     return (

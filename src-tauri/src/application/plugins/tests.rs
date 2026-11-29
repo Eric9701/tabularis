@@ -1,8 +1,9 @@
 use super::{
     cancel_plugin_install, get_installed_plugins, get_plugin_manifest, install_registry_base_url,
-    validate_plugin_id,
+    installed_plugin_catalog_entry, validate_plugin_id,
 };
 use crate::config::AppConfig;
+use crate::plugins::installer::InstalledPluginInfo;
 use crate::runtime::{
     events::NoopRuntimeEvents, paths::FixedRuntimePaths, secrets::KeyringRuntimeSecrets,
     RuntimeContext,
@@ -115,4 +116,22 @@ fn lifecycle_inputs_are_validated_before_global_state_or_filesystem_access() {
     let error = get_plugin_manifest(&runtime, "../outside".to_string())
         .expect_err("path-like plugin id must fail");
     assert!(error.contains("Invalid plugin identifier"));
+}
+
+#[test]
+fn embedded_catalog_entry_marks_the_local_plugin_installed() {
+    let plugin = InstalledPluginInfo {
+        id: "csv".to_string(),
+        name: "CSV".to_string(),
+        version: "1.0.5".to_string(),
+        description: "Local files".to_string(),
+    };
+    let entry = installed_plugin_catalog_entry(&plugin, None);
+    assert_eq!(entry.id, "csv");
+    assert_eq!(entry.installed_version.as_deref(), Some("1.0.5"));
+    assert_eq!(entry.latest_version, "1.0.5");
+    assert!(!entry.update_available);
+    assert!(entry.registry_base_url.is_none());
+    assert_eq!(entry.kind.as_deref(), Some("driver"));
+    assert!(entry.engine.is_none());
 }

@@ -58,9 +58,16 @@ pub enum PluginCommand {
     SyncSettings {
         plugin_id: String,
     },
+    InstallLocal {
+        token: String,
+    },
 }
 
-pub async fn execute(runtime: &RuntimeContext, command: PluginCommand) -> Result<Value, String> {
+pub async fn execute(
+    runtime: &RuntimeContext,
+    session_id: Option<uuid::Uuid>,
+    command: PluginCommand,
+) -> Result<Value, String> {
     match command {
         PluginCommand::Account(_) => Err("Provider accounts require application state".into()),
         PluginCommand::Extension(command) => {
@@ -84,6 +91,15 @@ pub async fn execute(runtime: &RuntimeContext, command: PluginCommand) -> Result
             locale,
             registry_url,
         } => json(fetch_plugin_readme(runtime, slug, locale, registry_url).await?),
+        PluginCommand::InstallLocal { token } => {
+            let installed = install_uploaded_plugin(runtime, session_id, &token).await?;
+            let plugin_id = installed.id.clone();
+            let _ = runtime.events.emit(
+                PLUGIN_INSTALLED_EVENT,
+                serde_json::json!({ "slug": plugin_id }),
+            );
+            json(installed)
+        }
         PluginCommand::Install {
             plugin_id,
             version,
@@ -138,6 +154,9 @@ pub const PLUGIN_INSTALLED_EVENT: &str = "tabularis://plugin-installed";
 pub async fn fetch_plugin_registry(
     runtime: &RuntimeContext,
 ) -> Result<Vec<RegistryPluginWithStatus>, String> {
+    if registry::embedded_host() {
+        return Ok(local_installed_registry(runtime));
+    }
     let config = super::persistence::load_config(runtime);
     let base_url = registry_base_url(&config).trim_end_matches('/').to_string();
     let legacy_url = crate::plugins::compat::legacy_registry_url(&config);
@@ -224,6 +243,9 @@ pub async fn install_plugin(
     registry_url: Option<String>,
 ) -> Result<(), String> {
     validate_plugin_id(&plugin_id)?;
+    if registry::embedded_host() {
+        return Err(registry::EMBEDDED_REGISTRY_DISABLED.to_string());
+    }
     let install_guard = crate::plugins::install_cancellation::begin(&plugin_id)?;
     let cancellation = install_guard.cancellation();
     cancellation.check()?;
@@ -299,6 +321,59 @@ pub async fn install_plugin(
     Ok(())
 }
 
+pub const PLUGIN_PACKAGE_UPLOAD_PURPOSE: &str = "plugin-package";
+
+/// Installs a plugin from a ZIP the browser already uploaded. No registry lookup.
+pub async fn install_uploaded_plugin(
+    runtime: &RuntimeContext,
+    owner: Option<uuid::Uuid>,
+    token: &str,
+) -> Result<InstalledPluginInfo, String> {
+    let owner = owner.ok_or_else(|| "A browser session is required to install a local plugin")?;
+    let bytes = read_uploaded_plugin_archive(runtime, owner, token).await?;
+    let install_guard = crate::plugins::install_cancellation::begin("local-plugin-zip")?;
+    let plugin_id = installer::install_zip_bytes(
+        &runtime.paths.plugins_dir(),
+        bytes,
+        install_guard.cancellation(),
+    )
+    .await?;
+    let config = super::persistence::load_config(runtime);
+    load_plugin(runtime, &config, &plugin_id)
+        .await
+        .map_err(|error| format!("Plugin installed but failed to load: {error}"))?;
+    notify_plugin_reload(runtime, &plugin_id);
+    get_installed_plugins(runtime)
+        .into_iter()
+        .find(|plugin| plugin.id == plugin_id)
+        .ok_or_else(|| format!("Plugin '{plugin_id}' installed but could not be read"))
+}
+
+async fn read_uploaded_plugin_archive(
+    runtime: &RuntimeContext,
+    owner: uuid::Uuid,
+    token: &str,
+) -> Result<Vec<u8>, String> {
+    use tokio::io::AsyncReadExt;
+    let reader = crate::application::file_transfers::FileTransferStore::new(runtime.paths.data_dir())
+        .open_upload(owner, token, PLUGIN_PACKAGE_UPLOAD_PURPOSE)
+        .await?;
+    let limit = crate::application::file_transfers::MAX_FILE_TRANSFER_BYTES;
+    if reader.metadata().size > limit {
+        return Err("Plugin archive exceeds its byte limit".into());
+    }
+    let mut bytes = Vec::new();
+    reader
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|error| error.to_string())?;
+    if bytes.len() as u64 > limit {
+        return Err("Plugin archive exceeds its byte limit".into());
+    }
+    Ok(bytes)
+}
+
 pub fn cancel_plugin_install(plugin_id: String) -> Result<bool, String> {
     validate_plugin_id(&plugin_id)?;
     Ok(crate::plugins::install_cancellation::cancel(&plugin_id))
@@ -318,6 +393,60 @@ pub async fn uninstall_plugin(runtime: &RuntimeContext, plugin_id: String) -> Re
 
 pub fn get_installed_plugins(runtime: &RuntimeContext) -> Vec<InstalledPluginInfo> {
     installer::list_installed_from(&runtime.paths.plugins_dir())
+}
+
+fn local_installed_registry(runtime: &RuntimeContext) -> Vec<RegistryPluginWithStatus> {
+    get_installed_plugins(runtime)
+        .into_iter()
+        .map(|plugin| {
+            let manifest = get_plugin_manifest(runtime, plugin.id.clone()).ok();
+            installed_plugin_catalog_entry(&plugin, manifest.as_ref())
+        })
+        .collect()
+}
+
+pub(crate) fn installed_plugin_catalog_entry(
+    plugin: &InstalledPluginInfo,
+    manifest: Option<&PluginManifest>,
+) -> RegistryPluginWithStatus {
+    let icon = manifest.and_then(|item| {
+        let icon = item.icon.trim();
+        if icon.is_empty() {
+            None
+        } else {
+            Some(icon.to_string())
+        }
+    });
+    RegistryPluginWithStatus {
+        id: plugin.id.clone(),
+        name: plugin.name.clone(),
+        description: plugin.description.clone(),
+        author: String::new(),
+        homepage: String::new(),
+        latest_version: plugin.version.clone(),
+        releases: vec![RegistryReleaseWithStatus {
+            version: plugin.version.clone(),
+            min_tabularis_version: None,
+            platform_supported: true,
+        }],
+        installed_version: Some(plugin.version.clone()),
+        update_available: false,
+        platform_supported: true,
+        icon,
+        repo_url: None,
+        kind: Some("driver".to_string()),
+        tags: Vec::new(),
+        category: None,
+        downloads: None,
+        registry_base_url: None,
+        engine: manifest.and_then(|item| item.engine.clone()),
+        paradigms: manifest
+            .map(|item| item.paradigms.clone())
+            .unwrap_or_default(),
+        verified: false,
+        install_action: None,
+        signature: None,
+    }
 }
 
 pub async fn disable_plugin(plugin_id: String) -> Result<(), String> {
@@ -358,6 +487,9 @@ pub async fn fetch_plugin_preview(
     version: Option<String>,
 ) -> Result<RegistryPluginWithStatus, String> {
     validate_plugin_id(&slug)?;
+    if registry::embedded_host() {
+        return Err(registry::EMBEDDED_REGISTRY_DISABLED.to_string());
+    }
     let config = super::persistence::load_config(runtime);
     let base = registry_url
         .as_deref()
@@ -409,6 +541,15 @@ pub async fn fetch_plugin_readme(
     registry_url: Option<String>,
 ) -> Result<PluginReadme, String> {
     validate_plugin_id(&slug)?;
+    if registry::embedded_host() {
+        return Ok(PluginReadme {
+            html: None,
+            locale: None,
+            available_locales: Vec::new(),
+            documentation_url: None,
+            repo_url: None,
+        });
+    }
     let config = super::persistence::load_config(runtime);
     let base = registry_url
         .as_deref()

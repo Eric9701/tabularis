@@ -31,6 +31,7 @@ import {useResultTypeColors} from './hooks/useResultTypeColors';
 import {APP_VERSION} from './version';
 import {isVersionAtMost, isVersionNewer} from './utils/versionCompare';
 import {useTabularisClient} from './hooks/useTabularisClient';
+import {useWebSession} from './hooks/useWebSession';
 import {BROWSER_ROUTES, WEB_UI_BASE_PATH} from './routing';
 
 const McpPage = lazy(() => import('./pages/McpPage').then((m) => ({default: m.McpPage})));
@@ -56,6 +57,7 @@ const PluginInstallRoutePage = lazy(() =>
 
 export function App() {
     const client = useTabularisClient();
+    const embeddedHost = useWebSession()?.embeddedHost === true;
     const {
         updateInfo,
         isDownloading,
@@ -245,7 +247,12 @@ export function App() {
             />
 
             <WhatsNewModal
-                isOpen={isWhatsNewOpen && !isSettingsLoading && isCommunityModalDismissed}
+                isOpen={
+                    !embeddedHost &&
+                    isWhatsNewOpen &&
+                    !isSettingsLoading &&
+                    isCommunityModalDismissed
+                }
                 onClose={dismissWhatsNew}
                 entries={whatsNewEntries}
                 isLoading={isChangelogLoading}

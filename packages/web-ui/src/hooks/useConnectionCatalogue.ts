@@ -9,7 +9,7 @@ import type {RegistryPluginWithStatus} from '@/types/plugins';
 import {
     builtinToCatalogueDriver,
     groupByEngine,
-    localPluginToCatalogueDriver,
+    overlayLocalDrivers,
     paradigmFacets,
     toCatalogueDriver,
     type EngineGroup,
@@ -90,25 +90,19 @@ export function useConnectionCatalogue(enabled = true): ConnectionCatalogue {
                 const meta = BUILTIN_META[m.id] ?? {engine: m.id, paradigms: []};
                 return builtinToCatalogueDriver(m, meta.engine, meta.paradigms);
             });
-        const registryDrivers = registry
-            // built-ins are represented from manifests above; skip any registry echo.
-            // hasOwnProperty (not `in`) so plugin ids like "constructor"/"toString"
-            // aren't matched against Object.prototype and wrongly hidden.
-            .filter((p) => !Object.prototype.hasOwnProperty.call(BUILTIN_META, p.id))
-            // Only drivers can open a connection; theme plugins live in the
-            // Plugin Center, not the connection picker.
-            .filter((p) => pluginKind(p) === 'driver')
-            .map(toCatalogueDriver);
-        // Locally-installed plugin drivers the registry doesn't list (e.g.
-        // `just dev-install`ed, not yet published). Without this they load and
-        // show as enabled but are unreachable in the connection picker. Registry
-        // entries win on engine collision (they carry downloads/verified/updates).
-        const registryEngines = new Set(registryDrivers.map((d) => d.engine));
-        const localDrivers = registered
-            .filter((d) => d.is_builtin !== true)
-            .map(localPluginToCatalogueDriver)
-            .filter((d) => !registryEngines.has(d.engine));
-        return groupByEngine([...builtinDrivers, ...registryDrivers, ...localDrivers]);
+        const registryDrivers = overlayLocalDrivers(
+            registry
+                // built-ins are represented from manifests above; skip any registry echo.
+                // hasOwnProperty (not `in`) so plugin ids like "constructor"/"toString"
+                // aren't matched against Object.prototype and wrongly hidden.
+                .filter((p) => !Object.prototype.hasOwnProperty.call(BUILTIN_META, p.id))
+                // Only drivers can open a connection; theme plugins live in the
+                // Plugin Center, not the connection picker.
+                .filter((p) => pluginKind(p) === 'driver')
+                .map(toCatalogueDriver),
+            registered,
+        );
+        return groupByEngine([...builtinDrivers, ...registryDrivers]);
     }, [registered, registry]);
 
     const facets = useMemo(() => paradigmFacets(groups), [groups]);

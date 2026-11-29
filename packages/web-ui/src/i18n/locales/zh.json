@@ -1047,6 +1047,7 @@
       "title": "插件",
       "overviewTitle": "插件中心",
       "overviewDesc": "安装扩展、管理插件驱动，并控制运行时设置。",
+      "installLocal": "从 ZIP 安装",
       "installedMetric": "已安装",
       "enabledMetric": "已启用",
       "registryMetric": "注册表",

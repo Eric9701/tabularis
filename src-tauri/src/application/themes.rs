@@ -210,6 +210,9 @@ pub async fn execute(runtime: &RuntimeContext, command: ThemeCommand) -> Result<
             notify_catalog_changed(runtime);
             json(result)
         }
+        ThemeCommand::FetchRegistry { .. } if crate::plugins::registry::embedded_host() => {
+            Err(crate::plugins::registry::EMBEDDED_REGISTRY_DISABLED.into())
+        }
         ThemeCommand::FetchRegistry {
             package_name,
             expected_registry_key,
@@ -217,6 +220,9 @@ pub async fn execute(runtime: &RuntimeContext, command: ThemeCommand) -> Result<
             packages::fetch_registry(registry_base(runtime)?, package_name, expected_registry_key)
                 .await?,
         ),
+        ThemeCommand::FetchPackageDetail { .. } if crate::plugins::registry::embedded_host() => {
+            Err(crate::plugins::registry::EMBEDDED_REGISTRY_DISABLED.into())
+        }
         ThemeCommand::FetchPackageDetail {
             package_name,
             expected_registry_key,
@@ -230,6 +236,9 @@ pub async fn execute(runtime: &RuntimeContext, command: ThemeCommand) -> Result<
             )
             .await?,
         ),
+        ThemeCommand::InstallRegistryTheme { .. } if crate::plugins::registry::embedded_host() => {
+            Err(crate::plugins::registry::EMBEDDED_REGISTRY_DISABLED.into())
+        }
         ThemeCommand::InstallRegistryTheme {
             package_name,
             expected_registry_key,

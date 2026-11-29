@@ -1157,6 +1157,7 @@
       "title": "Plugins",
       "overviewTitle": "Plugin Center",
       "overviewDesc": "Install extensions, manage plugin drivers, and keep runtime settings under control.",
+      "installLocal": "Install from ZIP",
       "installedMetric": "Installed",
       "enabledMetric": "Enabled",
       "registryMetric": "Registry",

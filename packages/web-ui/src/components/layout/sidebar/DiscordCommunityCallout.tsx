@@ -4,6 +4,7 @@ import {usePlatformCapabilities} from '@/hooks/usePlatformCapabilities';
 import {DISCORD_URL} from '@/config/links';
 import {DiscordIcon} from '@/components/icons/DiscordIcon';
 import {useUiState, useUiStateReady} from '@/hooks/useUiState';
+import {useWebSession} from '@/hooks/useWebSession';
 import {UI_STATE_KEYS, type UiStateStore} from '@/utils/uiStateStore';
 
 export const DISCORD_CALLOUT_STORAGE_KEY = UI_STATE_KEYS.discordCalloutDismissed.key;
@@ -15,6 +16,7 @@ interface DiscordCommunityCalloutProps {
 
 export const DiscordCommunityCallout = ({store}: DiscordCommunityCalloutProps) => {
     const platform = usePlatformCapabilities();
+    const embedded = useWebSession()?.embeddedHost === true;
     const {t} = useTranslation();
     const [dismissed, setDismissed] = useUiState(UI_STATE_KEYS.discordCalloutDismissed, false, {
         store,
@@ -23,7 +25,7 @@ export const DiscordCommunityCallout = ({store}: DiscordCommunityCalloutProps) =
     const ready = useUiStateReady(store);
     const visible = ready && dismissed !== true;
 
-    if (!visible) return null;
+    if (embedded || !visible) return null;
 
     // Hides immediately; a failed backend write only means it shows again next start.
     const dismiss = () => setDismissed(true);

@@ -1145,6 +1145,7 @@
       "title": "Plugin",
       "overviewTitle": "Trung tâm plugin",
       "overviewDesc": "Cài tiện ích mở rộng, quản lý driver dạng plugin và kiểm soát cài đặt môi trường chạy.",
+      "installLocal": "Cài từ tệp ZIP",
       "installedMetric": "Đã cài",
       "enabledMetric": "Đang bật",
       "registryMetric": "Registry",

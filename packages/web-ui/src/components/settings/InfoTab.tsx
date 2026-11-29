@@ -24,6 +24,7 @@ import clsx from 'clsx';
 import {useSettings} from '@/hooks/useSettings';
 import {useTheme} from '@/hooks/useTheme';
 import {useUpdate} from '@/hooks/useUpdate';
+import {useWebSession} from '@/hooks/useWebSession';
 import {useChangelog} from '@/hooks/useChangelog';
 import {useSecondaryWindows} from '@/hooks/useSecondaryWindows';
 import {APP_VERSION} from '@/version';
@@ -54,6 +55,7 @@ export function InfoTab() {
         downloadProgress,
     } = useUpdate();
     const isServerManaged = updaterMode === 'server-managed';
+    const embeddedHost = useWebSession()?.embeddedHost === true;
     // One status for the card: what the user should know about updates right now.
     const updateStatus: {tone: Tone; Icon: typeof Download; line: string} = updateInfo
         ? {
@@ -187,7 +189,7 @@ export function InfoTab() {
                                 </div>
                             </div>
 
-                            {!installationSource && !isServerManaged && (
+                            {!embeddedHost && !installationSource && !isServerManaged && (
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                                     {updateInfo?.releaseUrl && (
                                         <button

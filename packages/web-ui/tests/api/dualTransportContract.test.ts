@@ -194,6 +194,14 @@ defineTransportContractSuite('Tauri adapter mock', serializationFixture, async (
             return [];
         }
         if (command === 'cancel_plugin_install') return true;
+        if (command === 'install_local_plugin') {
+            return {
+                id: 'postgres-driver',
+                name: 'PostgreSQL',
+                version: '1.2.3',
+                description: 'Contract plugin',
+            };
+        }
         if (
             command === 'install_plugin' ||
             command === 'disable_plugin' ||

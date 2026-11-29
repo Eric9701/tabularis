@@ -1151,6 +1151,7 @@
             "title": "外掛",
             "overviewTitle": "外掛中心",
             "overviewDesc": "安裝擴充套件、管理外掛驅動程式，並控制執行時設定。",
+            "installLocal": "從 ZIP 安裝",
             "installedMetric": "已安裝",
             "enabledMetric": "已啟用",
             "registryMetric": "登錄庫",

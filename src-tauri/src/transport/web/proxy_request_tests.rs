@@ -71,6 +71,8 @@ async fn cookies_and_websockets_require_gateway_auth_but_provisioning_does_not()
         ManagedConnectionPolicy::managed_only(),
         Some(ProvisioningToken::new(MACHINE_TOKEN).unwrap()),
         PublicBasePath::default(),
+        false,
+        false,
         async {
             let _ = rx.await;
         },

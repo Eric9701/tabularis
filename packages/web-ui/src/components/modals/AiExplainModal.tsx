@@ -11,6 +11,7 @@ import {MonacoEditor} from '@/components/ui/LazyMonaco';
 import type * as MonacoTypes from 'monaco-editor';
 import {loadMonacoTheme} from '@/themes/themeUtils';
 import {getMonacoThemeId} from '@/themes/themeRuntime';
+import {tabularisHost} from '@/platform/embeddedHost';
 
 interface AiExplainModalProps {
     isOpen: boolean;
@@ -19,7 +20,7 @@ interface AiExplainModalProps {
 }
 
 export const AiExplainModal = ({isOpen, onClose, query}: AiExplainModalProps) => {
-    const {i18n} = useTranslation();
+    const {t, i18n} = useTranslation();
     const {settings} = useSettings();
     const client = useTabularisClient();
     const resolvedLanguage = i18n.resolvedLanguage ?? i18n.language;
@@ -149,7 +150,22 @@ export const AiExplainModal = ({isOpen, onClose, query}: AiExplainModalProps) =>
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-end p-4 border-t border-default bg-elevated/50 rounded-b-xl">
+                <div className="flex items-center justify-end gap-2 p-4 border-t border-default bg-elevated/50 rounded-b-xl">
+                    {tabularisHost() ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                void tabularisHost()?.sendToChat({
+                                    sql: query,
+                                    kind: 'explain',
+                                });
+                                onClose();
+                            }}
+                            className="px-4 py-2 bg-accent text-white rounded-lg text-sm transition-colors"
+                        >
+                            {t('ai.explainQuery')}
+                        </button>
+                    ) : null}
                     <button
                         onClick={onClose}
                         className="px-4 py-2 bg-surface-secondary hover:bg-surface-tertiary text-primary rounded-lg text-sm transition-colors"

@@ -5,6 +5,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 const mocks = vi.hoisted(() => ({
     search: '',
     invokeMock: vi.fn(),
+    embeddedHost: false,
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -19,6 +20,10 @@ vi.mock('@/hooks/useTabularisClient', () => {
     return {useTabularisClient: () => client};
 });
 
+vi.mock('@/hooks/useWebSession', () => ({
+    useWebSession: () => (mocks.embeddedHost ? {embeddedHost: true} : null),
+}));
+
 vi.mock('@tauri-apps/api/core', () => ({
     invoke: mocks.invokeMock,
 }));
@@ -29,6 +34,7 @@ vi.mock('react-i18next', () => {
 });
 
 vi.mock('lucide-react', () => ({
+    ArrowLeft: () => null,
     Maximize2: () => null,
     Minimize2: () => null,
     RefreshCw: () => null,
@@ -78,6 +84,7 @@ describe('SchemaDiagramPage schema picker', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.search = '';
+        mocks.embeddedHost = false;
     });
 
     it('renders the schema picker for a schema-capable connection and fetches schemas with the database override', async () => {
@@ -147,5 +154,17 @@ describe('SchemaDiagramPage schema picker', () => {
             expect(mocks.invokeMock).not.toHaveBeenCalled();
         });
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    });
+
+    it('returns to the previous page from an embedded host', () => {
+        mocks.embeddedHost = true;
+        mocks.search = 'connectionId=conn-1&connectionName=mysql&databaseName=shop';
+        const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+        Object.defineProperty(window.history, 'length', {configurable: true, value: 2});
+
+        render(<SchemaDiagramPage />);
+
+        fireEvent.click(screen.getByRole('button', {name: 'common.back'}));
+        expect(back).toHaveBeenCalledOnce();
     });
 });

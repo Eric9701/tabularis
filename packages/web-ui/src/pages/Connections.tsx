@@ -66,6 +66,7 @@ import {
     type MigrationOutcome,
 } from '@/hooks/useBuiltinDriverMigration';
 import {useConnectionCatalogue} from '@/hooks/useConnectionCatalogue';
+import {useWebSession} from '@/hooks/useWebSession';
 import {useToast} from '@/hooks/useToast';
 import {useEscapeKey} from '@/hooks/useEscapeKey';
 import {buildPluginIssueUrl, resolvePluginRepoUrl} from '@/utils/pluginIssueReport';
@@ -122,6 +123,7 @@ export const Connections = () => {
     const openConnectionInNewWindow = useOpenConnectionInNewWindow();
     const {createSqliteDatabase, isCreating: isCreatingSqliteDatabase} = useCreateSqliteDatabase();
     const migration = useBuiltinPostgresMigration();
+    const embeddedHost = useWebSession()?.embeddedHost === true;
     const {registry: catalogueRegistry} = useConnectionCatalogue(false);
     const {showToast} = useToast();
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -1356,7 +1358,7 @@ export const Connections = () => {
             )}
 
             {/* ── Built-in → plugin migration banner ────────────────────────────── */}
-            {migration.banner?.visible && (
+            {!embeddedHost && migration.banner?.visible && (
                 <PostgresPluginMigrationBanner
                     variant={migration.banner.variant}
                     removalDate={

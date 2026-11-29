@@ -3,6 +3,7 @@ import {
     toCatalogueDriver,
     builtinToCatalogueDriver,
     localPluginToCatalogueDriver,
+    overlayLocalDrivers,
     engineDisplayName,
     groupByEngine,
     paradigmFacets,
@@ -82,6 +83,35 @@ describe('connectionCatalogue', () => {
                 installed: true,
                 isBuiltin: true,
                 platformSupported: true,
+            });
+        });
+    });
+
+    describe('overlayLocalDrivers', () => {
+        it('treats a registered local driver as installed while the registry row is stale', () => {
+            const registry = toCatalogueDriver(
+                registryPlugin({
+                    id: 'csv',
+                    name: 'CSV',
+                    engine: 'csv',
+                    latest_version: '1.0.5',
+                    installed_version: null,
+                }),
+            );
+            const local = {
+                id: 'csv',
+                name: 'CSV',
+                version: '1.0.5',
+                description: '',
+                default_port: null,
+                is_builtin: false,
+                capabilities: {} as PluginManifest['capabilities'],
+            } as PluginManifest;
+
+            const [driver] = overlayLocalDrivers([registry], [local]);
+            expect(driver).toMatchObject({installed: true, installedVersion: '1.0.5'});
+            expect(resolveEngineSelection(groupByEngine([driver])[0])).toMatchObject({
+                mode: 'connect',
             });
         });
     });

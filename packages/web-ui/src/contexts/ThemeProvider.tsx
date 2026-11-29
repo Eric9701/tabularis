@@ -23,12 +23,13 @@ import {
 } from '@/types/theme';
 import type {NativeThemeContribution} from '@/types/themeCatalog';
 import {useTabularisClient} from '@/hooks/useTabularisClient';
+import {mapHostLocale} from '@/platform/embeddedHost';
 import {usePlatformCapabilities} from '@/hooks/usePlatformCapabilities';
 
 type SettingsPatch = Partial<ThemeSettings> | ((previous: ThemeSettings) => Partial<ThemeSettings>);
 
 export const ThemeProvider = ({children}: {children: ReactNode}) => {
-    const {t} = useTranslation();
+    const {t, i18n} = useTranslation();
     const client = useTabularisClient();
     const platform = usePlatformCapabilities();
     const [catalog, setCatalog] = useState(builtinCatalog);
@@ -191,6 +192,25 @@ export const ThemeProvider = ({children}: {children: ReactNode}) => {
         },
         [client, isLoading],
     );
+
+    useEffect(() => {
+        const onSync = (event: Event) => {
+            const detail = (event as CustomEvent<{theme?: string; locale?: string}>).detail ?? {};
+            if (detail.locale) {
+                void i18n.changeLanguage(mapHostLocale(detail.locale));
+            }
+            if (detail.theme === 'light' || detail.theme === 'dark') {
+                const activeThemeId =
+                    detail.theme === 'light' ? 'tabularis-light' : 'tabularis-dark';
+                void updateSettings({
+                    followSystemTheme: false,
+                    activeThemeId,
+                }).catch((error) => console.warn('Host theme sync failed:', error));
+            }
+        };
+        window.addEventListener('tabularis-host:sync', onSync);
+        return () => window.removeEventListener('tabularis-host:sync', onSync);
+    }, [i18n, updateSettings]);
 
     const setTheme = useCallback(
         async (themeId: string) => {

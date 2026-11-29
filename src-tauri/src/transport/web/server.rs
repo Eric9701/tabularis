@@ -76,6 +76,11 @@ pub struct WebServerOptions {
     pub server_file_browser_roots: Vec<PathBuf>,
     pub application: Arc<dyn ApplicationApi>,
     pub events: WebEventBus,
+    pub embedded: bool,
+    pub embed_assets: bool,
+    pub ready_file: Option<PathBuf>,
+    pub exit_on_stdin_eof: bool,
+    pub host_callback_url: Option<String>,
 }
 
 #[derive(Clone)]
@@ -89,6 +94,7 @@ struct WebServerState {
     mcp_host_configuration: bool,
     server_file_browser: bool,
     connection_policy: ManagedConnectionPolicy,
+    embedded_host: bool,
 }
 
 #[derive(Deserialize)]
@@ -128,10 +134,17 @@ pub async fn run(options: WebServerOptions) -> Result<(), String> {
         );
     }
     reject_short_credentials(&options).await?;
-    let public_base = super::base_path::PublicBasePath::for_build(
-        &options.web_root,
-        options.base_path.as_deref(),
-    )?;
+    super::embedded::install_host_callback(options.host_callback_url.clone());
+    let public_base = if options.embed_assets {
+        let html = super::static_assets::embedded_index_html()
+            .ok_or_else(|| "Embedded Web UI is missing index.html".to_string())?;
+        super::base_path::PublicBasePath::from_index_html(&html, options.base_path.as_deref())?
+    } else {
+        super::base_path::PublicBasePath::for_build(
+            &options.web_root,
+            options.base_path.as_deref(),
+        )?
+    };
     let server_file_browser_roots =
         super::server_files::canonicalize_roots(&options.server_file_browser_roots)?;
     let listener = TcpListener::bind((options.host.as_str(), options.port))
@@ -201,6 +214,12 @@ pub async fn run(options: WebServerOptions) -> Result<(), String> {
             (security, launch_url, public_url)
         }
     };
+    if options.embedded {
+        security.enable_sliding();
+    }
+    if let Some(path) = options.ready_file.as_deref() {
+        super::embedded::write_ready_file(path, &public_url, &launch_url)?;
+    }
 
     println!("Tabularis Web is available at {public_url}");
     if options.open_browser && open::that(&launch_url).is_err() {
@@ -231,7 +250,9 @@ pub async fn run(options: WebServerOptions) -> Result<(), String> {
         options.connection_policy,
         provisioning_token,
         public_base,
-        shutdown_signal(),
+        options.embedded,
+        options.embed_assets,
+        shutdown_for(options.exit_on_stdin_eof),
     )
     .await
     .map_err(|error| format!("Web UI server failed: {error}"));
@@ -428,6 +449,8 @@ where
         connection_policy,
         None,
         super::base_path::PublicBasePath::default(),
+        false,
+        false,
         shutdown,
     )
     .await
@@ -445,6 +468,8 @@ pub(crate) async fn serve_with_configuration<F>(
     connection_policy: ManagedConnectionPolicy,
     provisioning_token: Option<super::provisioning::ProvisioningToken>,
     public_base: super::base_path::PublicBasePath,
+    embedded: bool,
+    embed_assets: bool,
     shutdown: F,
 ) -> std::io::Result<()>
 where
@@ -460,6 +485,8 @@ where
         server_file_browser_roots,
         connection_policy,
         provisioning_token,
+        embedded,
+        embed_assets,
     );
     let router = router.layer(middleware::from_fn_with_state(
         public_base,
@@ -499,12 +526,15 @@ fn router(
     server_file_browser_roots: Arc<[PathBuf]>,
     connection_policy: ManagedConnectionPolicy,
     provisioning_token: Option<super::provisioning::ProvisioningToken>,
+    embedded: bool,
+    embed_assets: bool,
 ) -> (Router, WebServerState) {
     let index = web_root.join("index.html");
     let static_files = ServeDir::new(web_root).fallback(ServeFile::new(index));
     let max_body_bytes = security.max_body_bytes();
-    let mcp_host_configuration =
-        !security.is_remote() && mcp_host_configuration_enabled(security.expected_origin());
+    let mcp_host_configuration = !embedded
+        && !security.is_remote()
+        && mcp_host_configuration_enabled(security.expected_origin());
     let server_file_browser = !server_file_browser_roots.is_empty();
     let provisioning_routes = provisioning_token.map(|token| {
         super::provisioning::routes(
@@ -532,6 +562,7 @@ fn router(
         mcp_host_configuration,
         server_file_browser,
         connection_policy,
+        embedded_host: embedded,
     };
 
     let standard_routes = Router::new()
@@ -571,13 +602,22 @@ fn router(
             crate::application::records::MAX_WEB_BLOB_BYTES as usize,
         ));
 
-    let router = Router::new()
+    let mut router = Router::new()
         .route("/healthz", get(health))
         .route(BOOTSTRAP_PATH, get(bootstrap))
+        .route(
+            "/api/v1/embedded/approvals/:id/decision",
+            post(embedded_approval_decision),
+        )
         .merge(standard_routes)
         .merge(file_routes)
-        .merge(blob_routes)
-        .fallback_service(static_files)
+        .merge(blob_routes);
+    router = if embed_assets {
+        router.fallback(embedded_asset_fallback)
+    } else {
+        router.fallback_service(static_files)
+    };
+    let router = router
         .with_state(state.clone())
         .layer(middleware::from_fn_with_state(state.clone(), security_gate))
         .merge(provisioning_routes.unwrap_or_default())
@@ -609,6 +649,77 @@ async fn health() -> impl IntoResponse {
         [(CACHE_CONTROL, "no-store"), (CONTENT_TYPE, "text/plain")],
         "ok",
     )
+}
+
+async fn embedded_asset_fallback(request: Request) -> Response {
+    super::static_assets::embedded_response(request.uri().path())
+}
+
+#[derive(Deserialize)]
+struct EmbeddedDecisionBody {
+    decision: String,
+    reason: Option<String>,
+}
+
+async fn embedded_approval_decision(
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(body): Json<EmbeddedDecisionBody>,
+) -> Response {
+    let token = headers
+        .get(super::embedded::HOST_TOKEN_HEADER)
+        .and_then(|value| value.to_str().ok());
+    if !super::embedded::host_token_matches(token) {
+        return status_response(StatusCode::UNAUTHORIZED);
+    }
+    let decision = body.decision.trim();
+    if decision != "approve" && decision != "deny" {
+        return status_response(StatusCode::BAD_REQUEST);
+    }
+    if id.trim().is_empty() || id.contains(['/', '\\', '.']) {
+        return status_response(StatusCode::BAD_REQUEST);
+    }
+    let record = crate::ai_approval::ApprovalDecision {
+        approval_id: id,
+        decided_at: chrono::Utc::now().to_rfc3339(),
+        decision: decision.to_string(),
+        reason: body.reason,
+        edited_query: None,
+    };
+    match crate::ai_approval::write_decision(&record) {
+        Ok(()) => status_response(StatusCode::NO_CONTENT),
+        Err(error) => {
+            log::warn!("Failed to write an embedded approval decision: {error}");
+            status_response(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+    }
+}
+
+fn shutdown_for(exit_on_stdin_eof: bool) -> impl Future<Output = ()> + Send + 'static {
+    async move {
+        if exit_on_stdin_eof {
+            tokio::select! {
+                _ = shutdown_signal() => {}
+                _ = stdin_closed() => {
+                    log::info!("Web UI stdin closed; shutting down");
+                }
+            }
+        } else {
+            shutdown_signal().await;
+        }
+    }
+}
+
+async fn stdin_closed() {
+    use tokio::io::AsyncReadExt;
+    let mut stdin = tokio::io::stdin();
+    let mut buffer = [0_u8; 256];
+    loop {
+        match stdin.read(&mut buffer).await {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
 }
 
 async fn bootstrap(
@@ -732,6 +843,7 @@ async fn session(
                 session.is_remote(),
                 session.authorization(),
             )
+            .with_embedded_host(state.embedded_host)
             .with_server_file_browser(
                 state.server_file_browser
                     && session.authorization() == AuthorizationLevel::LocalAdmin,
@@ -1139,6 +1251,7 @@ async fn event_stream(
     Extension(session): Extension<AuthenticatedSession>,
     websocket: WebSocketUpgrade,
 ) -> Response {
+    state.security.touch(&session);
     let connection = match state
         .events
         .connect(session.event_scope(), session.authorization())
@@ -1186,6 +1299,8 @@ async fn event_socket(
                     }
                 }
                 _ = heartbeat.tick() => {
+                    // Sliding sessions are extended by HTTP `security_gate`. The
+                    // socket's own deadline stays the expiry captured at upgrade.
                     if last_pong.elapsed() >= events.heartbeat_timeout() {
                         let _ = sender.send(Message::Close(None)).await;
                         break;
@@ -1392,10 +1507,12 @@ async fn security_gate(
 
     let local_bootstrap =
         !state.security.is_remote() && path == BOOTSTRAP_PATH && request.method() == Method::GET;
+    let embedded_host_call = path.starts_with("/api/v1/embedded/");
     let password_login = state.security.password_authentication()
         && ((path == LOGIN_PAGE_PATH && request.method() == Method::GET)
             || (path == LOGIN_PATH && request.method() == Method::POST));
-    if path == "/healthz" || local_bootstrap || password_login || sandbox_asset {
+    if path == "/healthz" || local_bootstrap || password_login || sandbox_asset || embedded_host_call
+    {
         if path == LOGIN_PATH && !origin.is_some_and(|origin| state.security.origin_allowed(origin))
         {
             audit_event(
@@ -1506,6 +1623,7 @@ async fn security_gate(
 
     request.headers_mut().remove(PROXY_SECRET_HEADER_NAME);
     request.headers_mut().remove(PROXY_USER_HEADER_NAME);
+    state.security.touch(&session);
     let expires_at = Instant::from_std(session.expires_at);
     request.extensions_mut().insert(session);
     // Include body extraction: a slow request must not recreate state after expiry cleanup.

@@ -71,6 +71,8 @@ export interface SessionNegotiation {
     /** Absent on servers that predate managed mode, which restrict nothing. */
     readonly connections?: ConnectionCapabilities;
     readonly queryResponsePolicy: WebQueryResponsePolicy;
+    /** Set by `tabularis web --embedded`. Older servers omit it. */
+    readonly embeddedHost?: boolean;
 }
 
 export function resolveConnectionCapabilities(

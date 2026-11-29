@@ -468,6 +468,151 @@ pub async fn download_and_install_into(
     Ok(())
 }
 
+/// Installs a plugin ZIP that is already on disk in memory. The package id
+/// comes from the archive manifest, so this path does not contact a registry.
+pub async fn install_zip_bytes(
+    plugins_dir: &Path,
+    bytes: Vec<u8>,
+    cancellation: &InstallCancellation,
+) -> Result<String, String> {
+    cancellation.check()?;
+    fs::create_dir_all(plugins_dir).map_err(|e| e.to_string())?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or(0);
+    let tmp_dir = plugins_dir.join(format!(".tmp-plugin-{nonce}"));
+    if tmp_dir.exists() {
+        fs::remove_dir_all(&tmp_dir)
+            .map_err(|e| format!("Failed to clean temp directory: {}", e))?;
+    }
+    fs::create_dir_all(&tmp_dir).map_err(|e| format!("Failed to create temp directory: {}", e))?;
+
+    let cursor = std::io::Cursor::new(bytes.clone());
+    let mut archive = zip::ZipArchive::new(cursor).map_err(|e| {
+        format!(
+            "Failed to open ZIP archive: {} ({} bytes from a local archive)",
+            e,
+            bytes.len()
+        )
+    })?;
+    if let Err(error) = super::package_kind::validate_archive_kind(&mut archive) {
+        drop(archive);
+        fs::remove_dir_all(&tmp_dir).ok();
+        return Err(error);
+    }
+
+    for i in 0..archive.len() {
+        if cancellation.is_cancelled() {
+            drop(archive);
+            fs::remove_dir_all(&tmp_dir).ok();
+            return Err(INSTALL_CANCELLED_ERROR.to_string());
+        }
+        let mut file = archive
+            .by_index(i)
+            .map_err(|e| format!("Failed to read ZIP entry: {}", e))?;
+        let out_path = match file.enclosed_name() {
+            Some(path) => tmp_dir.join(path),
+            None => continue,
+        };
+        if file.name().ends_with('/') {
+            fs::create_dir_all(&out_path)
+                .map_err(|e| format!("Failed to create directory: {}", e))?;
+        } else {
+            if let Some(parent) = out_path.parent() {
+                if !parent.exists() {
+                    fs::create_dir_all(parent)
+                        .map_err(|e| format!("Failed to create parent directory: {}", e))?;
+                }
+            }
+            let mut buf = Vec::new();
+            let mut chunk = [0_u8; 64 * 1024];
+            while !cancellation.is_cancelled() {
+                let read = file
+                    .read(&mut chunk)
+                    .map_err(|e| format!("Failed to read ZIP file content: {}", e))?;
+                if read == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..read]);
+            }
+            if cancellation.is_cancelled() {
+                drop(file);
+                drop(archive);
+                fs::remove_dir_all(&tmp_dir).ok();
+                return Err(INSTALL_CANCELLED_ERROR.to_string());
+            }
+            fs::write(&out_path, &buf).map_err(|e| format!("Failed to write file: {}", e))?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Some(mode) = file.unix_mode() {
+                    fs::set_permissions(&out_path, fs::Permissions::from_mode(mode))
+                        .map_err(|e| format!("Failed to set permissions: {}", e))?;
+                }
+            }
+        }
+    }
+    drop(archive);
+
+    if !has_manifest(&tmp_dir) {
+        fs::remove_dir_all(&tmp_dir).ok();
+        return Err("Plugin archive does not contain a .tabularium manifest".to_string());
+    }
+    let manifest = match read_manifest::<InstalledPluginManifest>(&tmp_dir) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            fs::remove_dir_all(&tmp_dir).ok();
+            return Err(format!("Invalid plugin manifest: {}", error));
+        }
+    };
+    let plugin_id = manifest.id.unwrap_or(manifest.name);
+    if let Err(error) = super::runtime_version::enforce_min_runtime_version(
+        &plugin_id,
+        manifest.min_runtime_version.as_deref(),
+    ) {
+        fs::remove_dir_all(&tmp_dir).ok();
+        return Err(error);
+    }
+    if cancellation.is_cancelled() {
+        fs::remove_dir_all(&tmp_dir).ok();
+        return Err(INSTALL_CANCELLED_ERROR.to_string());
+    }
+
+    let final_dir = super::layout::driver_destination(plugins_dir, &plugin_id)?;
+    let kind_dir = final_dir
+        .parent()
+        .ok_or("Missing driver directory")?
+        .to_path_buf();
+    fs::create_dir_all(&kind_dir).map_err(|e| e.to_string())?;
+    let previous = super::layout::driver_candidates(plugins_dir)?
+        .into_iter()
+        .filter(|path| super::layout::driver_identity(path).as_deref() == Some(plugin_id.as_str()))
+        .collect::<Vec<_>>();
+    if !previous.is_empty() || final_dir.exists() {
+        crate::drivers::registry::unregister_driver(&plugin_id).await;
+        crate::drivers::registry::unregister_manifest(&plugin_id).await;
+        sleep(Duration::from_millis(500)).await;
+        if final_dir.exists() {
+            fs::remove_dir_all(&final_dir)
+                .map_err(|e| format!("Failed to remove existing plugin: {}", e))?;
+        }
+    }
+    fs::rename(&tmp_dir, &final_dir)
+        .map_err(|e| format!("Failed to finalize plugin installation: {}", e))?;
+    for path in previous.into_iter().filter(|path| path != &final_dir) {
+        if let Err(error) = fs::remove_dir_all(&path) {
+            log::warn!(
+                "Installed driver but could not remove fallback {:?}: {}",
+                path,
+                error
+            );
+        }
+    }
+    log::info!("Plugin '{}' installed from a local archive", plugin_id);
+    Ok(plugin_id)
+}
+
 pub fn uninstall(plugin_id: &str) -> Result<(), String> {
     let plugins_dir = get_plugins_dir()?;
     uninstall_from(&plugins_dir, plugin_id)

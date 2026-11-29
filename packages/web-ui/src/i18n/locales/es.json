@@ -1119,6 +1119,7 @@
       "title": "Plugins",
       "overviewTitle": "Centro de plugins",
       "overviewDesc": "Instala extensiones, gestiona drivers de plugins y mantén bajo control los ajustes de ejecución.",
+      "installLocal": "Instalar desde ZIP",
       "installedMetric": "Instalados",
       "enabledMetric": "Habilitados",
       "registryMetric": "Registro",

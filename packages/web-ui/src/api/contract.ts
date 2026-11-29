@@ -927,6 +927,12 @@ export interface CommandMap {
         void,
         'local-admin'
     >;
+    /** Install a plugin ZIP already uploaded with purpose `plugin-package`. */
+    install_local_plugin: CommandDefinition<
+        {uploadToken: string},
+        InstalledPluginInfo,
+        'local-admin'
+    >;
     cancel_plugin_install: CommandDefinition<{pluginId: string}, boolean, 'local-admin'>;
     uninstall_plugin: CommandDefinition<{pluginId: string}, void, 'local-admin'>;
     get_installed_plugins: CommandDefinition<undefined, InstalledPluginInfo[], 'local-admin'>;

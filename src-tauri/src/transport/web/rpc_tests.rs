@@ -788,6 +788,7 @@ fn registers_plugin_lifecycle_commands_with_local_admin_authorization() {
         "fetch_tabularium_plugin_preview",
         "fetch_plugin_readme",
         "install_plugin",
+        "install_local_plugin",
         "cancel_plugin_install",
         "uninstall_plugin",
         "get_installed_plugins",

@@ -1027,7 +1027,8 @@ function isSessionNegotiation(value: unknown): value is SessionNegotiation {
         typeof queryPolicy.maxResponseBytes === 'number' &&
         Number.isSafeInteger(queryPolicy.maxResponseBytes) &&
         queryPolicy.maxResponseBytes > 0 &&
-        typeof queryPolicy.streaming === 'boolean'
+        typeof queryPolicy.streaming === 'boolean' &&
+        (value.embeddedHost === undefined || typeof value.embeddedHost === 'boolean')
     );
 }
 

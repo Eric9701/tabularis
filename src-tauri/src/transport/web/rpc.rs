@@ -235,6 +235,7 @@ enum PluginRpcCommand {
     FetchPreview,
     FetchReadme,
     Install,
+    InstallLocal,
     CancelInstall,
     Uninstall,
     GetInstalled,
@@ -832,6 +833,12 @@ struct InstallPluginRequest {
     plugin_id: String,
     version: Option<String>,
     registry_url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct InstallLocalPluginRequest {
+    upload_token: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2416,6 +2423,7 @@ impl PluginRpcCommand {
             "fetch_tabularium_plugin_preview" => Self::FetchPreview,
             "fetch_plugin_readme" => Self::FetchReadme,
             "install_plugin" => Self::Install,
+            "install_local_plugin" => Self::InstallLocal,
             "cancel_plugin_install" => Self::CancelInstall,
             "uninstall_plugin" => Self::Uninstall,
             "get_installed_plugins" => Self::GetInstalled,
@@ -3339,6 +3347,12 @@ fn decode_plugin_command(command: PluginRpcCommand, body: &[u8]) -> Result<Plugi
                 plugin_id: request.plugin_id,
                 version: request.version,
                 registry_url: request.registry_url,
+            }
+        }
+        PluginRpcCommand::InstallLocal => {
+            let request: InstallLocalPluginRequest = decode_payload(body)?;
+            PluginCommand::InstallLocal {
+                token: request.upload_token,
             }
         }
         PluginRpcCommand::CancelInstall => {

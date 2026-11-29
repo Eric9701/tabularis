@@ -81,6 +81,7 @@ pub fn spawn_headless(
                     ) {
                         Ok(()) => {
                             delivered.insert(approval.id.clone(), session_id);
+                            notify_embedded_host(&approval);
                             break;
                         }
                         Err(error) => {
@@ -105,4 +106,33 @@ pub fn spawn_headless(
             }
         }
     })
+}
+
+fn notify_embedded_host(approval: &ai_approval::PendingApproval) {
+    let Some(callback) = crate::transport::web::embedded::host_callback() else {
+        return;
+    };
+    let url = callback.url.clone();
+    let token = callback.token.clone();
+    let body = serde_json::json!({
+        "type": "approval",
+        "id": approval.id,
+        "connectionId": approval.connection_id,
+        "connectionName": approval.connection_name,
+        "database": approval.database,
+        "query": approval.query,
+        "queryKind": approval.query_kind,
+        "createdAt": approval.created_at,
+    });
+    tokio::spawn(async move {
+        let result = reqwest::Client::new()
+            .post(url)
+            .header(crate::transport::web::embedded::HOST_TOKEN_HEADER, token)
+            .json(&body)
+            .send()
+            .await;
+        if let Err(error) = result {
+            log::warn!("Failed to notify the embedded host of a pending approval: {error}");
+        }
+    });
 }

@@ -44,6 +44,7 @@ import {useKeybindings} from '@/hooks/useKeybindings';
 import {useSettings} from '@/hooks/useSettings';
 import {groupSidebarConnections} from '@/utils/connectionManager';
 import {useAvailableUpdates} from '@/hooks/useAvailableUpdates';
+import {useWebSession} from '@/hooks/useWebSession';
 import {UpdateBadge} from '@/components/ui/UpdateBadge';
 
 const ExplorerSidebar = lazy(() =>
@@ -54,6 +55,7 @@ const ExplorerSidebar = lazy(() =>
 
 export const Sidebar = () => {
     const platform = usePlatformCapabilities();
+    const embeddedHost = useWebSession()?.embeddedHost === true;
     const {t} = useTranslation();
     const updates = useAvailableUpdates();
     const {currentTheme} = useTheme();
@@ -336,18 +338,20 @@ export const Sidebar = () => {
         <div className="flex h-full">
             {/* Primary Navigation Bar (Narrow) */}
             <aside className="w-16 bg-elevated border-r border-default flex flex-col items-center py-4 z-20">
-                <div className="mb-8" title="tabularis">
-                    <img
-                        src={webPath('/logo.svg')}
-                        alt="tabularis"
-                        className="w-12 h-12 p-1.5 rounded-2xl mx-auto mb-4 shadow-lg shadow-accent-primary/30"
-                        style={{
-                            backgroundColor: isDarkTheme
-                                ? currentTheme?.colors?.surface?.secondary || '#334155'
-                                : currentTheme?.colors?.bg?.elevated || '#f8fafc',
-                        }}
-                    />
-                </div>
+                {!embeddedHost && (
+                    <div className="mb-8" title="tabularis">
+                        <img
+                            src={webPath('/logo.svg')}
+                            alt="tabularis"
+                            className="w-12 h-12 p-1.5 rounded-2xl mx-auto mb-4 shadow-lg shadow-accent-primary/30"
+                            style={{
+                                backgroundColor: isDarkTheme
+                                    ? currentTheme?.colors?.surface?.secondary || '#334155'
+                                    : currentTheme?.colors?.bg?.elevated || '#f8fafc',
+                            }}
+                        />
+                    </div>
+                )}
 
                 <nav className="flex-1 w-full flex flex-col items-center">
                     <NavItem
@@ -408,21 +412,23 @@ export const Sidebar = () => {
                 </nav>
 
                 <div className="mt-auto">
-                    <div className="relative mb-2">
-                        <button
-                            onClick={() => void platform.openExternalUrl(DISCORD_URL)}
-                            className="flex items-center justify-center w-12 h-12 rounded-lg transition-colors relative group text-secondary hover:bg-surface-secondary hover:text-accent"
-                        >
-                            <RailIndicator isActive={false} className="-left-2" />
-                            <div className="relative">
-                                <DiscordIcon size={24} />
-                            </div>
-                            <span className="absolute left-14 bg-surface-secondary text-primary text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-30 pointer-events-none">
-                                Discord
-                            </span>
-                        </button>
-                        <DiscordCommunityCallout />
-                    </div>
+                    {!embeddedHost && (
+                        <div className="relative mb-2">
+                            <button
+                                onClick={() => void platform.openExternalUrl(DISCORD_URL)}
+                                className="flex items-center justify-center w-12 h-12 rounded-lg transition-colors relative group text-secondary hover:bg-surface-secondary hover:text-accent"
+                            >
+                                <RailIndicator isActive={false} className="-left-2" />
+                                <div className="relative">
+                                    <DiscordIcon size={24} />
+                                </div>
+                                <span className="absolute left-14 bg-surface-secondary text-primary text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-30 pointer-events-none">
+                                    Discord
+                                </span>
+                            </button>
+                            <DiscordCommunityCallout />
+                        </div>
+                    )}
 
                     <AvailableUpdateButton />
 

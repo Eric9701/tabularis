@@ -1059,6 +1059,7 @@
       "title": "플러그인",
       "overviewTitle": "플러그인 센터",
       "overviewDesc": "확장 프로그램을 설치하고, 플러그인 드라이버를 관리하고, 런타임 설정을 관리하세요.",
+      "installLocal": "ZIP에서 설치",
       "installedMetric": "설치됨",
       "enabledMetric": "활성화됨",
       "registryMetric": "레지스트리",

@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod contract;
+pub mod embedded;
 pub mod events;
 mod login_page;
 mod login_target;

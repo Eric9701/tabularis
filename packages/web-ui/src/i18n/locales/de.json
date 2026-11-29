@@ -1088,6 +1088,7 @@
       "title": "Plugins",
       "overviewTitle": "Plugin-Center",
       "overviewDesc": "Installiere Erweiterungen, verwalte Plugin-Treiber und behalte Laufzeiteinstellungen im Blick.",
+      "installLocal": "Aus ZIP installieren",
       "installedMetric": "Installiert",
       "enabledMetric": "Aktiviert",
       "registryMetric": "Registry",

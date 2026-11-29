@@ -873,6 +873,11 @@ async fn rejects_non_loopback_binding_without_explicit_remote_authentication() {
         server_file_browser_roots: Vec::new(),
         application: test_application(temp.path()),
         events: WebEventBus::default(),
+        embedded: false,
+        embed_assets: false,
+        ready_file: None,
+        exit_on_stdin_eof: false,
+        host_callback_url: None,
     })
     .await
     .unwrap_err();

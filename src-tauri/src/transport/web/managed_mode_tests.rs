@@ -628,6 +628,11 @@ fn options(
         allow_high_risk,
         connection_policy: policy,
         server_file_browser_roots: Vec::new(),
+        embedded: false,
+        embed_assets: false,
+        ready_file: None,
+        exit_on_stdin_eof: false,
+        host_callback_url: None,
         application: Arc::new(RuntimeApplicationApi::new(
             RuntimeContext::new(
                 Arc::new(FixedRuntimePaths::new(temp.clone(), temp)),

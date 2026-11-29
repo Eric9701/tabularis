@@ -48,6 +48,12 @@ impl PublicBasePath {
     pub fn for_build(root: &Path, requested: Option<&str>) -> Result<Self, String> {
         let html = std::fs::read_to_string(root.join("index.html"))
             .map_err(|_| "Cannot read Web index.html")?;
+        Self::from_index_html(&html, requested)
+    }
+
+    /// Resolve the public path from HTML that is already in memory.
+    /// Embedded builds have no on-disk `web_root`.
+    pub fn from_index_html(html: &str, requested: Option<&str>) -> Result<Self, String> {
         let marker = "name=\"tabularis-build-base\" content=\"";
         let built = html
             .split_once(marker)

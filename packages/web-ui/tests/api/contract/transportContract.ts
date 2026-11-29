@@ -1225,6 +1225,15 @@ async function handleRequest(
             },
             response: null,
         },
+        install_local_plugin: {
+            request: {uploadToken: 'upload-token'},
+            response: {
+                id: 'postgres-driver',
+                name: 'PostgreSQL',
+                version: '1.2.3',
+                description: 'Contract plugin',
+            },
+        },
         disable_plugin: {
             request: {pluginId: 'postgres-driver'},
             response: null,

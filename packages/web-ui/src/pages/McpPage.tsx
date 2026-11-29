@@ -17,6 +17,7 @@ import {useCopyFeedback} from '@/hooks/useCopyFeedback';
 import {useEditorTheme} from '@/hooks/useEditorTheme';
 import {loadMonacoTheme} from '@/themes/themeUtils';
 import {useTabularisClient} from '@/hooks/useTabularisClient';
+import {useWebSession} from '@/hooks/useWebSession';
 import type {McpClientStatus} from '@/types/mcp';
 import {getMonacoThemeId} from '@/themes/themeRuntime';
 
@@ -42,14 +43,17 @@ const ClientIcon = ({clientId, size = 20}: {clientId: string; size?: number}) =>
 
 export function McpPage() {
     const {t} = useTranslation();
-    const [tab, setTab] = useState<McpPageTab>('setup');
+    const embeddedHost = useWebSession()?.embeddedHost === true;
+    const [tab, setTab] = useState<McpPageTab>(embeddedHost ? 'activity' : 'setup');
 
     const tabs: Array<{
         id: McpPageTab;
         icon: React.ComponentType<{size: number}>;
         label: string;
     }> = [
-        {id: 'setup', icon: Cpu, label: t('mcp.tabs.setup')},
+        ...(embeddedHost
+            ? []
+            : [{id: 'setup' as const, icon: Cpu, label: t('mcp.tabs.setup')}]),
         {id: 'activity', icon: Activity, label: t('mcp.tabs.activity')},
         {id: 'safety', icon: ShieldCheck, label: t('mcp.tabs.safety')},
     ];

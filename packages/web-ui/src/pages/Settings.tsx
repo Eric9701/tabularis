@@ -44,6 +44,7 @@ import {useSettings} from '@/hooks/useSettings';
 import {useConnectionCapabilities} from '@/hooks/useConnectionCapabilities';
 import {useAvailableUpdates} from '@/hooks/useAvailableUpdates';
 import {useCanManageCredentialProfiles} from '@/hooks/useCanManageCredentialProfiles';
+import {useWebSession} from '@/hooks/useWebSession';
 import {UpdateBadge} from '@/components/ui/UpdateBadge';
 import {UpdateTooltip} from '@/components/ui/UpdateTooltip';
 import {Chip} from '@/components/ui/Chip';
@@ -133,10 +134,12 @@ export const Settings = () => {
     const {allDrivers, installedPlugins, refresh: refreshDrivers} = useDrivers();
     const {settings} = useSettings();
     const {managed} = useConnectionCapabilities();
+    const embeddedHost = useWebSession()?.embeddedHost === true;
     const activeExternalDrivers =
         settings.activeExternalDrivers ?? installedPlugins.map((p) => p.id);
     const tabItems = TAB_ITEMS.filter(
         ({id}) =>
+            !(embeddedHost && id === 'info') &&
             !(managed && MANAGED_HIDDEN_TABS.has(id)) &&
             (!LOCAL_ADMIN_SETTINGS_TABS.has(id) || canManageCredentialProfiles),
     );

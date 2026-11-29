@@ -1125,6 +1125,7 @@
       "title": "Plugins",
       "overviewTitle": "Plugin Center",
       "overviewDesc": "Mag-install ng extension, pamahalaan ang plugin driver, at kontrolin ang runtime settings.",
+      "installLocal": "I-install mula sa ZIP",
       "installedMetric": "Naka-install",
       "enabledMetric": "Naka-enable",
       "registryMetric": "Registry",

@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use url::{Host, Url};
@@ -107,6 +108,7 @@ struct SecurityInner {
     authorization: AuthorizationLevel,
     authentication: Authentication,
     config: SessionSecurityConfig,
+    sliding: AtomicBool,
     state: Mutex<SecurityState>,
 }
 
@@ -201,6 +203,7 @@ impl LocalSessionSecurity {
                     max_body_bytes: config.max_body_bytes,
                     rate_limit: LoginRateLimitConfig::default(),
                 },
+                sliding: AtomicBool::new(false),
                 state: Mutex::new(SecurityState {
                     bootstrap: Some(bootstrap),
                     sessions: HashMap::new(),
@@ -268,6 +271,7 @@ impl LocalSessionSecurity {
                     max_body_bytes: config.max_body_bytes,
                     rate_limit: config.rate_limit,
                 },
+                sliding: AtomicBool::new(false),
                 state: Mutex::new(SecurityState {
                     bootstrap: None,
                     sessions: HashMap::new(),
@@ -307,6 +311,23 @@ impl LocalSessionSecurity {
 
     pub fn is_remote(&self) -> bool {
         self.inner.remote
+    }
+
+    /// Extend each active session on use. Embedded hosts stay signed in while
+    /// the child webview is still making requests.
+    pub fn enable_sliding(&self) {
+        self.inner.sliding.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn touch(&self, session: &AuthenticatedSession) {
+        if !self.inner.sliding.load(Ordering::Relaxed) {
+            return;
+        }
+        let now = Instant::now();
+        let mut state = self.lock_state();
+        if let Some(record) = state.sessions.get_mut(&session.token_hash) {
+            record.expires_at = now + self.inner.config.session_ttl;
+        }
     }
 
     pub fn password_authentication(&self) -> bool {

@@ -1106,6 +1106,7 @@
       "title": "プラグイン",
       "overviewTitle": "プラグインセンター",
       "overviewDesc": "拡張機能のインストール、プラグインドライバの管理、実行時設定のコントロールを行います。",
+      "installLocal": "ZIP からインストール",
       "installedMetric": "インストール済み",
       "enabledMetric": "有効",
       "registryMetric": "レジストリ",

@@ -133,6 +133,22 @@ pub struct WebArgs {
     #[arg(long, requires = "connection_mode")]
     pub managed_allow_organization: bool,
 
+    /// Desktop-host embedding: ephemeral port, sliding sessions, no external IDE MCP writes
+    #[arg(long)]
+    pub embedded: bool,
+
+    /// Write `{origin, bootstrapUrl, pid, version}` after the listener is bound
+    #[arg(long, value_name = "PATH")]
+    pub ready_file: Option<PathBuf>,
+
+    /// Exit when stdin reaches EOF so a crashed host cannot leave this process behind
+    #[arg(long)]
+    pub exit_on_stdin_eof: bool,
+
+    /// Loopback URL that receives pending SQL-approval notifications
+    #[arg(long, value_name = "URL")]
+    pub host_callback_url: Option<String>,
+
     /// Allow the Web UI to browse this server directory; repeat as needed
     #[arg(
         long = "server-file-browser-root",

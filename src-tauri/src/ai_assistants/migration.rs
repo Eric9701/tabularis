@@ -95,6 +95,10 @@ pub async fn migrate_legacy_providers(
         };
         let config = crate::application::persistence::load_config(runtime);
         if super::read_manifest(&runtime.paths.plugins_dir(), &id).is_err() {
+            if crate::plugins::registry::embedded_host() {
+                log::info!("Embedded mode skips remote install of AI assistant {id}");
+                continue;
+            }
             let base = config
                 .tabularium_registry_url
                 .as_deref()

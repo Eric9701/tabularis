@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -7,6 +8,20 @@ use crate::plugins::tabularium;
 /// Built-in Tabularium registry used when the user has not pinned one
 /// in `config.json`. Operators can override via `tabularium_registry_url`.
 pub const DEFAULT_TABULARIUM_URL: &str = "https://registry.tabularis.dev";
+
+/// Returned when an embedded host asks to download or preview a remote plugin.
+pub const EMBEDDED_REGISTRY_DISABLED: &str = "Embedded mode does not contact the plugin registry";
+
+static EMBEDDED_HOST: AtomicBool = AtomicBool::new(false);
+
+/// `tabularis web --embedded` serves a local catalog and does not call Tabularium.
+pub fn set_embedded_host(enabled: bool) {
+    EMBEDDED_HOST.store(enabled, Ordering::Relaxed);
+}
+
+pub fn embedded_host() -> bool {
+    EMBEDDED_HOST.load(Ordering::Relaxed)
+}
 
 /// Resolved action for a deeplink/install decision, derived from the installed
 /// version vs the target version.

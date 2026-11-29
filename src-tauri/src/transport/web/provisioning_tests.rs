@@ -76,6 +76,8 @@ async fn machine_crud_retries_secrets_and_browser_separation() {
         ManagedConnectionPolicy::managed_only(),
         Some(ProvisioningToken::new(TOKEN).unwrap()),
         super::base_path::PublicBasePath::default(),
+        false,
+        false,
         async {
             let _ = rx.await;
         },

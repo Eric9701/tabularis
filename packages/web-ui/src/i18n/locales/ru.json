@@ -1087,6 +1087,7 @@
       "title": "Плагины",
       "overviewTitle": "Центр плагинов",
       "overviewDesc": "Устанавливайте расширения, управляйте драйверами плагинов и настройками среды выполнения.",
+      "installLocal": "Установить из ZIP",
       "installedMetric": "Установлено",
       "enabledMetric": "Включено",
       "registryMetric": "Реестр",

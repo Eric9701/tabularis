@@ -15,6 +15,9 @@ pub struct SessionNegotiation {
     pub capabilities: WebTransportCapabilities,
     pub connections: ConnectionCapabilities,
     pub query_response_policy: WebQueryResponsePolicy,
+    /// True when a desktop host launched `tabularis web --embedded`.
+    #[serde(default)]
+    pub embedded_host: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -144,7 +147,13 @@ impl SessionNegotiation {
                 max_response_bytes: crate::application::queries::WEB_MAX_RESPONSE_BYTES,
                 streaming: false,
             },
+            embedded_host: false,
         }
+    }
+
+    pub fn with_embedded_host(mut self, embedded: bool) -> Self {
+        self.embedded_host = embedded;
+        self
     }
 }
 

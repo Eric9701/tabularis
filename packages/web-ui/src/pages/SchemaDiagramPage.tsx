@@ -1,16 +1,30 @@
 import {useState, useEffect, useCallback} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {useTabularisClient} from '@/hooks/useTabularisClient';
+import {useWebSession} from '@/hooks/useWebSession';
 import {SchemaDiagram} from '@/components/ui/SchemaDiagram';
 import {resolveDiagramSchema} from '@/utils/schemaDiagram';
-import {Maximize2, Minimize2, RefreshCw} from 'lucide-react';
+import {BROWSER_ROUTES} from '@/routing';
+import {webPath} from '@/utils/webBasePath';
+import {ArrowLeft, Maximize2, Minimize2, RefreshCw} from 'lucide-react';
 import {useTranslation} from 'react-i18next';
 import {DatabaseProvider} from '@/contexts/DatabaseProvider';
 import {EditorProvider} from '@/contexts/EditorProvider';
 
+/** Embedded hosts open this page in the same view, so it needs an explicit way back. */
+export function leaveSchemaDiagram(): void {
+    if (window.history.length > 1) {
+        window.history.back();
+        return;
+    }
+    window.location.assign(webPath(BROWSER_ROUTES.connections));
+}
+
 export const SchemaDiagramPage = () => {
     const client = useTabularisClient();
+    const embeddedHost = useWebSession()?.embeddedHost === true;
     const {t} = useTranslation();
+    const canReturn = embeddedHost || window.history.length > 1;
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
     const [searchParams] = useSearchParams();
@@ -101,6 +115,16 @@ export const SchemaDiagramPage = () => {
                         {t('erDiagram.noConnection')}
                     </h1>
                     <p className="text-secondary">{t('erDiagram.noConnectionDesc')}</p>
+                    {canReturn && (
+                        <button
+                            type="button"
+                            onClick={leaveSchemaDiagram}
+                            className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 bg-surface-secondary hover:bg-surface-tertiary text-primary rounded-lg border border-strong transition-colors text-sm"
+                        >
+                            <ArrowLeft size={16} />
+                            {t('common.back')}
+                        </button>
+                    )}
                 </div>
             </div>
         );
@@ -113,6 +137,17 @@ export const SchemaDiagramPage = () => {
                     {/* Minimal Header */}
                     <div className="h-12 bg-elevated border-b border-default flex items-center justify-between px-4 shrink-0">
                         <div className="flex items-center gap-2 min-w-0">
+                            {canReturn && (
+                                <button
+                                    type="button"
+                                    onClick={leaveSchemaDiagram}
+                                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-surface-secondary hover:bg-surface-tertiary text-primary rounded-lg border border-strong transition-colors text-sm shrink-0"
+                                    title={t('common.back')}
+                                >
+                                    <ArrowLeft size={16} />
+                                    {t('common.back')}
+                                </button>
+                            )}
                             <h1 className="text-primary font-semibold truncate">
                                 {databaseName} ({connectionName})
                             </h1>

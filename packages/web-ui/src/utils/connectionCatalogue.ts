@@ -43,6 +43,35 @@ export function toCatalogueDriver(p: RegistryPluginWithStatus): CatalogueDriver 
 }
 
 /**
+ * The registry row can stay "not installed" until a remote catalogue refresh
+ * succeeds. A driver the host has already registered is installed; the connection
+ * wizard must not keep asking for another install.
+ */
+export function overlayLocalDrivers(
+    registryDrivers: readonly CatalogueDriver[],
+    local: readonly PluginManifest[],
+): CatalogueDriver[] {
+    const localById = new Map(
+        local.filter((driver) => driver.is_builtin !== true).map((driver) => [driver.id, driver]),
+    );
+    const overlaid = registryDrivers.map((driver) => {
+        const installed = localById.get(driver.slug);
+        if (!installed) return driver;
+        localById.delete(driver.slug);
+        return {
+            ...driver,
+            installed: true,
+            installedVersion: installed.version || driver.installedVersion,
+        };
+    });
+    const engines = new Set(overlaid.map((driver) => driver.engine));
+    const extras = [...localById.values()]
+        .map(localPluginToCatalogueDriver)
+        .filter((driver) => !engines.has(driver.engine));
+    return [...overlaid, ...extras];
+}
+
+/**
  * Build a catalogue entry for a locally-installed plugin driver that the
  * registry doesn't know about (e.g. a `just dev-install`ed plugin). These would
  * otherwise be invisible in the picker even though the driver is loaded.

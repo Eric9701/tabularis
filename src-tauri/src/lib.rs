@@ -199,9 +199,23 @@ pub fn run() {
     if let Some(cli::Command::Web(web_args)) = &args.command {
         let rt = tokio::runtime::Runtime::new().expect("Failed to create Tokio runtime");
         rt.block_on(async {
-            let web_root =
-                transport::web::static_assets::resolve_web_root(web_args.web_root.as_deref())
+            // Before plugin bootstrap, so startup tasks do not download from Tabularium.
+            crate::plugins::registry::set_embedded_host(web_args.embedded);
+            if web_args.embedded {
+                log::info!(
+                    "Embedded mode uses installed plugins only and does not contact {}",
+                    crate::plugins::registry::DEFAULT_TABULARIUM_URL
+                );
+            }
+            let web_ui =
+                transport::web::static_assets::resolve_web_ui(web_args.web_root.as_deref())
                     .expect("Failed to locate Tabularis Web assets");
+            let (web_root, embed_assets) = match web_ui {
+                transport::web::static_assets::WebUiSource::Directory(path) => (path, false),
+                transport::web::static_assets::WebUiSource::Embedded => {
+                    (std::env::temp_dir(), true)
+                }
+            };
             let web_events = transport::web::events::WebEventBus::default();
             let runtime_context = runtime::RuntimeContext::new(
                 std::sync::Arc::new(runtime::paths::FixedRuntimePaths::system()),
@@ -251,6 +265,11 @@ pub fn run() {
                     server_file_browser_roots: web_args.server_file_browser_roots.clone(),
                     application: application_api,
                     events: web_events,
+                    embedded: web_args.embedded,
+                    embed_assets,
+                    ready_file: web_args.ready_file.clone(),
+                    exit_on_stdin_eof: web_args.exit_on_stdin_eof,
+                    host_callback_url: web_args.host_callback_url.clone(),
                 })
                 .await;
 

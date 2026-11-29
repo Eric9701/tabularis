@@ -44,6 +44,7 @@ import {useConnectionCatalogue} from '@/hooks/useConnectionCatalogue';
 import {useTabularisClient} from '@/hooks/useTabularisClient';
 import {toErrorMessage} from '@/utils/errors';
 import {usePlatformCapabilities} from '@/hooks/usePlatformCapabilities';
+import {useWebSession} from '@/hooks/useWebSession';
 import {useSearchParams} from 'react-router-dom';
 import {useDatabase} from '@/hooks/useDatabase';
 import {PluginCard, PLUGIN_ICON_BUTTON_CLASS} from '@/components/plugins/PluginCard';
@@ -634,6 +635,8 @@ export function PluginsTab({onOpenPluginSettings, onPluginsChanged}: PluginsTabP
     const {t} = useTranslation();
     const client = useTabularisClient();
     const platform = usePlatformCapabilities();
+    const embeddedHost = useWebSession()?.embeddedHost === true;
+    const [installingLocal, setInstallingLocal] = useState(false);
     const {settings, updateSetting} = useSettings();
     const {allDrivers, installedPlugins, refresh: refreshDrivers} = useDrivers();
     const {catalog, refreshCatalog} = useTheme();
@@ -878,6 +881,50 @@ export function PluginsTab({onOpenPluginSettings, onPluginsChanged}: PluginsTabP
             /* best-effort — the folder may still be reachable manually */
         });
     }, [client]);
+
+    const installLocalArchive = useCallback(async () => {
+        setInstallingLocal(true);
+        try {
+            const file = await platform.chooseInputFile({
+                filters: [{name: 'ZIP', extensions: ['zip']}],
+            });
+            if (!file) return;
+            const uploaded = await client.uploadFile({
+                contents: await platform.readInputBlob(file.reference),
+                fileName: file.name,
+                purpose: 'plugin-package',
+            });
+            const installed = await client.call(
+                'install_local_plugin',
+                {uploadToken: uploaded.token},
+                {deadlineMs: PLUGIN_INSTALL_DEADLINE_MS},
+            );
+            await updateSettingRef.current(
+                'activeExternalDrivers',
+                Array.from(
+                    new Set([
+                        ...(settingsRef.current.activeExternalDrivers ??
+                            installedPluginsRef.current.map((plugin) => plugin.id)),
+                        installed.id,
+                    ]),
+                ),
+            );
+            await Promise.all([refreshRegistry(), refreshDrivers()]);
+            onPluginsChanged?.({
+                type: 'install',
+                pluginId: installed.id,
+                pluginName: installed.name,
+            });
+        } catch (err) {
+            setPluginInstallError({
+                pluginId: 'local-archive',
+                error: toErrorMessage(err),
+                operation: 'install',
+            });
+        } finally {
+            setInstallingLocal(false);
+        }
+    }, [client, onPluginsChanged, platform, refreshDrivers, refreshRegistry]);
 
     const handleOpenPluginSettings = useCallback(
         (pluginId: string) => {
@@ -1376,6 +1423,17 @@ export function PluginsTab({onOpenPluginSettings, onPluginsChanged}: PluginsTabP
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
+                                {embeddedHost && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void installLocalArchive()}
+                                        disabled={installingLocal}
+                                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-default bg-base text-xs text-secondary hover:text-primary hover:border-strong transition-colors disabled:opacity-50"
+                                    >
+                                        <Download size={13} />
+                                        {t('settings.plugins.installLocal')}
+                                    </button>
+                                )}
                                 {platform.negotiation.environment === 'tauri' && (
                                     <button
                                         type="button"

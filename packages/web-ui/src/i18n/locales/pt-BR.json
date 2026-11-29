@@ -1150,6 +1150,7 @@
       "title": "Plugins",
       "overviewTitle": "Central de Plugins",
       "overviewDesc": "Instale extensões, gerencie drivers de plugins e mantenha as configurações de tempo de execução sob controle.",
+      "installLocal": "Instalar de um ZIP",
       "installedMetric": "Instalados",
       "enabledMetric": "Ativados",
       "registryMetric": "Registro",

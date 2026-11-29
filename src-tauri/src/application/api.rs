@@ -477,7 +477,7 @@ impl ApplicationApi for RuntimeApplicationApi {
             .await
             .map_err(ApplicationError::new);
         }
-        plugins::execute(&self.runtime, command)
+        plugins::execute(&self.runtime, context.session_id, command)
             .await
             .map_err(ApplicationError::new)
     }

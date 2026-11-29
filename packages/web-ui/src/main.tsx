@@ -20,6 +20,7 @@ import {bootstrapTabularisRuntime} from '@/api/bootstrap';
 import {TabularisClientProvider} from '@/contexts/TabularisClientProvider';
 import {TauriPlatformCapabilities} from '@/platform/tauriCapabilities';
 import {BrowserPlatformCapabilities} from '@/platform/browserCapabilities';
+import {EmbeddedHostCapabilities} from '@/platform/embeddedHost';
 import {PlatformCapabilitiesProvider} from '@/contexts/PlatformCapabilitiesProvider';
 import {ConnectionCapabilitiesProvider} from '@/contexts/ConnectionCapabilitiesProvider';
 import {detectPlatformEnvironment} from '@/platform/environment';
@@ -37,7 +38,9 @@ async function startApplication() {
     const platformCapabilities =
         environment === 'tauri'
             ? new TauriPlatformCapabilities()
-            : new BrowserPlatformCapabilities(
+            : session?.embeddedHost
+              ? new EmbeddedHostCapabilities(tabularisClient)
+              : new BrowserPlatformCapabilities(
                   tabularisClient,
                   undefined,
                   session?.capabilities.serverFileBrowser ?? false,
