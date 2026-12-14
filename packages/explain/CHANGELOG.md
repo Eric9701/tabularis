@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.0](https://github.com/Eric9701/tabularis/compare/explain-v0.3.1...explain-v0.4.0) (2026-12-14)
+
+
+### Features
+
+* **explain:** add a Loops column, open the plan in its own window and reorder table columns ([#1368](https://github.com/Eric9701/tabularis/issues/1368)) ([1590b32](https://github.com/Eric9701/tabularis/commit/1590b323deea9cbfbd81cf6e537f0fbcc528aef5))
+* **explain:** copy selected node details to clipboard ([#1400](https://github.com/Eric9701/tabularis/issues/1400)) ([#1424](https://github.com/Eric9701/tabularis/issues/1424)) ([ececaea](https://github.com/Eric9701/tabularis/commit/ececaeacc2a1453c77be8dee6adf68ac63ce43a0))
+* **explain:** save plan snapshots and compare against a baseline ([#1431](https://github.com/Eric9701/tabularis/issues/1431)) ([fc82c8c](https://github.com/Eric9701/tabularis/commit/fc82c8c2bf2d9eeb3b40046eef4ef1b4567933d2))
+* **explain:** show a Loops column in the EXPLAIN table view ([#1367](https://github.com/Eric9701/tabularis/issues/1367)) ([aeee15a](https://github.com/Eric9701/tabularis/commit/aeee15ac58e4147a957f6fa75e011d499e947f88))
+* **plugins:** sandbox plugin UI extensions and EXPLAIN parsers in CSP-restricted iframes ([a17be51](https://github.com/Eric9701/tabularis/commit/a17be51ff38ff7c6f8c88a4ce2a8f1416cb04bdd))
+
+
+### Bug Fixes
+
+* **connections:** use shared outside-click handling for environment menu ([ad810a1](https://github.com/Eric9701/tabularis/commit/ad810a107b524ef685ff5e6eb4ded60dfa2447f1))
+* **editor:** integrate Vim mode and preserve notebook content height ([efe3205](https://github.com/Eric9701/tabularis/commit/efe3205ccca21873b428cc3b98a4a5a84e9e223e))
+* **explain:** cancel the graph's fit-view timer when it unmounts ([7ffaba8](https://github.com/Eric9701/tabularis/commit/7ffaba8311c10b4b0368aa6c0dfaafffea208246))
+* **explain:** cancel the graph's fit-view timer when it unmounts ([97dce42](https://github.com/Eric9701/tabularis/commit/97dce4217153e14a5c7163b531a07c38307a2e3d))
+* **explain:** parse never-executed nodes and Buffers in Postgres text plans ([#1548](https://github.com/Eric9701/tabularis/issues/1548)) ([e9b401b](https://github.com/Eric9701/tabularis/commit/e9b401b1bba45c81330fa1e7161157d59b197e5c))
+
 ## [0.3.1](https://github.com/TabularisDB/tabularis/compare/explain-v0.3.0...explain-v0.3.1) (2026-11-14)
 
 
